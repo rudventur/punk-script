@@ -33,6 +33,9 @@
         #left-panel.sf-panel-collapsed > .sf-phead { margin-bottom:0; }
         #legend .sf-phead { margin-bottom:4px; }
         #legend.sf-panel-collapsed .sf-phead { margin-bottom:0; }
+        /* three sizes (levels): full · icon + title (header only) · icon only (just the toggle) */
+        #left-panel.sf-panel-title > .sf-phead, #legend.sf-panel-title .sf-phead { margin-bottom:0; }
+        #left-panel.sf-panel-collapsed > .sf-phead h2, #legend.sf-panel-collapsed .sf-phead > span:first-child { display:none; }
         .sf-barhide { align-self:center; margin-left:4px !important; background:rgba(20,20,30,0.95) !important; }
         .sf-barhide:hover { background:var(--sf-panel-accent) !important; }
         body.sf-hidden-actions #topActions > button:not(.sf-ptoggle),
@@ -554,8 +557,8 @@ console.log("%c✅ WiFi Room Mapper v2.1 (Camera Ready) loaded!", "color:#00ffdd
 // Panel toggles (remembered on this device): the tools panel folds to its
 // title (the selected-object properties still show), the legend folds to its
 // title, and the top action buttons and camera buttons fold into their toggle.
-sfPanels.register({ id: 'tools', el: '#left-panel', label: 'the tools', side: 'left' });
-sfPanels.register({ id: 'legend', el: '#legend', label: 'the signal legend', side: 'bottom' });
+sfPanels.register({ id: 'tools', el: '#left-panel', label: 'the tools', side: 'left', levels: true });
+sfPanels.register({ id: 'legend', el: '#legend', label: 'the signal legend', side: 'bottom', levels: true });
 ['actions', 'camctl'].forEach(function (id) {
   sfPanels.register({
     id: id, label: id === 'actions' ? 'the save / load buttons' : 'the camera buttons', side: 'right',
