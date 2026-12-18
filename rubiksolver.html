@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d0d">
+<title>RubiKsolver • camera cube solver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0d0d0d; --card:#141414; --line:#2a2a2a; --text:#e0e0e0; --dim:#888;
+  --accent:#00e5ff; --hot:#ff3c78; --warn:#ffcc00; --purple:#7a2cff; --good:#39ff88;
+  --mono:'VT323','Courier New',monospace; --px:'Press Start 2P','Courier New',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{font-size:18px}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:1.15rem;line-height:1.25;min-height:100vh;
+  background-image:radial-gradient(ellipse at 50% -10%,rgba(122,44,255,.22),transparent 60%);}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);}
+.wrap{max-width:560px;margin:0 auto;padding:10px 12px 90px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0 10px}
+h1{font-family:var(--px);font-size:.78rem;letter-spacing:1px;color:var(--accent);text-shadow:0 0 10px rgba(0,229,255,.55)}
+h1 span{color:var(--hot)}
+.back{color:var(--dim);text-decoration:none;font-size:1rem}
+.back:hover{color:var(--hot)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+.card.glow{border-color:rgba(0,229,255,.45);box-shadow:0 0 18px rgba(0,229,255,.12)}
+.hidden{display:none!important}
+button{font-family:var(--mono);font-size:1.2rem;color:var(--accent);background:#0f1a1d;border:1px solid var(--accent);border-radius:8px;
+  padding:8px 12px;min-height:46px;cursor:pointer;text-transform:uppercase;letter-spacing:1px}
+button:active{transform:scale(.97);background:var(--accent);color:#000}
+button.hot{color:var(--hot);border-color:var(--hot);background:#1d0f14}
+button.hot:active{background:var(--hot);color:#000}
+button.go{color:#000;background:var(--accent);box-shadow:0 0 14px rgba(0,229,255,.5);font-weight:bold}
+button.go:disabled{background:#233;color:#567;box-shadow:none;border-color:#233}
+button.small{min-height:38px;padding:4px 10px;font-size:1.05rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>.grow{flex:1}
+.tiny{color:var(--dim);font-size:1rem}
+/* three-size panels: icon / icon + title / everything */
+.panel .phead{display:flex;align-items:center;gap:8px}
+.panel .picon{font-size:1.4rem;width:30px;text-align:center}
+.panel .ptitle{flex:1;font-family:var(--px);font-size:.6rem;color:var(--accent);letter-spacing:1px}
+.panel .psize{min-height:34px;padding:2px 9px;font-size:1rem}
+.panel .pbody{margin-top:8px}
+.panel[data-size="1"] .pbody{display:none}
+.panel[data-size="0"] .pbody,.panel[data-size="0"] .ptitle{display:none}
+.panel[data-size="0"]{display:inline-block}
+/* camera */
+.camwrap{position:relative;border:1px solid var(--accent);border-radius:10px;overflow:hidden;background:#000;aspect-ratio:1/1}
+.camwrap canvas{display:block;width:100%;height:100%}
+.camcover{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:16px;background:rgba(0,0,0,.72)}
+.dots{display:flex;gap:6px;justify-content:center;margin:2px 0 8px}
+.dot{min-width:44px;min-height:40px;padding:2px 4px;font-size:1rem;border-radius:8px;border:1px solid #444;color:#888;background:#111}
+.dot.done{border-color:var(--good);color:var(--good)}
+.dot.cur{border-color:var(--hot);color:#fff;background:#2a0f1a;box-shadow:0 0 10px rgba(255,60,120,.5)}
+#snap{flex:1;font-size:1.5rem;min-height:56px}
+canvas.net{display:block;width:100%;height:auto;touch-action:manipulation}
+.sw{display:inline-block;width:1.05em;height:1.05em;border-radius:3px;border:1px solid #fff4;vertical-align:-.15em;margin:0 2px}
+.pal{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pal button{min-width:46px;min-height:46px;padding:0;border-radius:8px}
+.cnt{display:flex;gap:6px;flex-wrap:wrap}
+.cnt span{border:1px solid #444;border-radius:6px;padding:1px 7px;font-size:1.02rem}
+.cnt span.bad{border-color:var(--hot);color:var(--hot)}
+.cnt span.ok{border-color:#2b6;color:#5f9}
+.status{padding:7px 9px;border-radius:8px;border:1px solid #444;margin:8px 0;font-size:1.1rem}
+.status.ok{border-color:#2b6;color:#7fb}
+.status.bad{border-color:var(--hot);color:#ff9bb5}
+/* route */
+.bar{height:8px;background:#222;border-radius:6px;overflow:hidden;margin:4px 0 8px}
+.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--purple),var(--accent));transition:width .25s}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity}
+.chip{min-width:46px;min-height:44px;padding:2px 6px;font-size:1.25rem;flex:0 0 auto;scroll-snap-align:center;border-color:#334;color:#789;background:#101418}
+.chip.done{color:#3a6;border-color:#254;background:#0c1510}
+.chip.cur{color:#000;background:var(--hot);border-color:var(--hot);box-shadow:0 0 12px rgba(255,60,120,.7)}
+.flag{flex:0 0 auto;align-self:center;padding:0 6px;font-size:1.4rem}
+.big{font-family:var(--px);font-size:1.6rem;color:var(--hot);text-shadow:0 0 12px rgba(255,60,120,.6);min-width:2.4em;text-align:center}
+.say{font-size:1.25rem}
+.ctrl{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:8px}
+.ctrl button{min-height:54px;font-size:1.3rem}
+.spin{display:inline-block;width:1em;height:1em;border:3px solid #345;border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-.15em;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+footer{margin-top:14px;text-align:center;color:#555;font-size:.95rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>RUBIK<span>S</span>OLVER</h1>
+  <a class="back" href="index.html">&larr; punk-script</a>
+</header>
+
+<!-- ============ 1. SCAN ============ -->
+<section id="scan">
+  <div class="card panel glow" data-size="2" id="guide">
+    <div class="phead"><span class="picon">&#128247;</span><span class="ptitle" id="gTitle">SCAN 1 / 6</span><button class="psize" title="hide / show">&#9662;</button></div>
+    <div class="pbody"><div id="gText" class="say"></div></div>
+  </div>
+
+  <div class="dots" id="dots"></div>
+
+  <div class="camwrap">
+    <canvas id="cam" width="640" height="640"></canvas>
+    <div class="camcover" id="camCover">
+      <div class="say">Point the camera at the cube. Everything stays on your phone: no picture is saved or sent anywhere.</div>
+      <button class="go" id="startCam">&#9654; START CAMERA</button>
+      <div class="tiny" id="camMsg"></div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:8px">
+    <button id="snap" class="go">&#9737; SNAP FACE</button>
+    <button id="flip" class="small" title="switch camera">&#8635; CAM</button>
+    <button id="up" class="small" title="use a photo from your phone instead">&#128193; PHOTO</button>
+    <button id="auto" class="small" title="snap by itself when the picture is steady">AUTO: OFF</button>
+  </div>
+  <input type="file" id="file" accept="image/*" capture="environment" class="hidden">
+
+  <div class="card" style="margin-top:10px">
+    <div class="tiny">Faces scanned so far (what the camera saw):</div>
+    <canvas id="miniNet" class="net" width="480" height="360"></canvas>
+  </div>
+  <div class="row"><button class="small" id="demo">try a demo cube</button><span class="tiny">no cube in your hand? this loads a scrambled one</span></div>
+</section>
+
+<!-- ============ 2. CHECK ============ -->
+<section id="check" class="hidden">
+  <div class="card glow">
+    <div class="tiny">Tiles marked <b style="color:var(--warn)">?</b> are the ones I am not sure about. Tap any tile to change its colour.</div>
+    <canvas id="netCheck" class="net" width="720" height="540" style="margin-top:6px"></canvas>
+    <div id="palRow" class="pal hidden"></div>
+    <div class="status" id="status"></div>
+    <div class="cnt" id="counts"></div>
+  </div>
+  <div class="card">
+    <div class="tiny">Re-scan a face if its picture looked bad:</div>
+    <div class="row" id="retakeRow" style="margin-top:6px"></div>
+  </div>
+  <div class="row">
+    <button class="go grow" id="solveBtn">SOLVE &#9654;</button>
+    <button class="hot small" id="over1">START OVER</button>
+  </div>
+  <div id="thinking" class="card hidden" style="margin-top:10px"><span class="spin"></span><span id="thinkTxt">Thinking&hellip;</span></div>
+</section>
+
+<!-- ============ 3. ROUTE ============ -->
+<section id="route" class="hidden">
+  <div class="card panel glow" data-size="2" id="orient">
+    <div class="phead"><span class="picon">&#129517;</span><span class="ptitle">HOLD THE CUBE LIKE THIS</span><button class="psize" title="hide / show">&#9662;</button></div>
+    <div class="pbody"><div class="say" id="orientTxt"></div>
+      <div class="tiny" style="margin-top:6px">Letters: U = Up face, D = Down, L = Left, R = Right, F = Front, B = Back. A plain letter = quarter turn clockwise (looking straight at that face), <b>'</b> = anticlockwise, <b>2</b> = half turn.</div></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><span id="stepNo">Step 0 / 0</span><span id="togo" class="tiny"></span></div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="card"><canvas id="netRoute" class="net" width="720" height="540"></canvas></div>
+
+  <div class="card">
+    <div class="row" style="flex-wrap:nowrap">
+      <div class="big" id="bigMove">&mdash;</div>
+      <div class="say grow" id="sayMove"></div>
+    </div>
+    <div class="ctrl">
+      <button id="prev">&#9664; BACK</button>
+      <button id="play" class="go">&#9654; PLAY</button>
+      <button id="next">NEXT &#9654;</button>
+    </div>
+    <div class="row" style="margin-top:8px;justify-content:space-between">
+      <label class="tiny">speed <select id="speed" style="font-family:inherit;font-size:1rem;background:#111;color:var(--accent);border:1px solid #444;border-radius:6px;padding:3px"><option value="2200">slow</option><option value="1400" selected>normal</option><option value="700">fast</option></select></label>
+      <button class="small" id="restart">&#8634; FROM START</button>
+      <button class="hot small" id="over2">NEW CUBE</button>
+    </div>
+  </div>
+</section>
+
+<footer>RubiKsolver v1.0 &middot; vanilla HTML/CSS/JS &middot; part of RudVentur punk-script</footer>
+</div>
+
+<video id="vid" playsinline muted autoplay style="position:absolute;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+
+<script id="engine-src" type="text/plain">/* RubiKsolver engine — vanilla JS two-phase solver (Kociemba style), no libraries.
+   Facelet order (54 letters): U0-8 R9-17 F18-26 D27-35 L36-44 B45-53, each face read like the net:
+   row by row, left to right, top to bottom. Letters mean "which face centre this sticker belongs to". */
+var RC = (function () {
+  'use strict';
+  var U = 0, R = 1, F = 2, D = 3, L = 4, B = 5;
+  var FACES = 'URFDLB';
+  // corners: URF UFL ULB UBR DFR DLF DBL DRB ; edges: UR UF UL UB DR DF DL DB FR FL BL BR
+  var cornerFacelet = [[8, 9, 20], [6, 18, 38], [0, 36, 47], [2, 45, 11], [29, 26, 15], [27, 44, 24], [33, 53, 42], [35, 17, 51]];
+  var edgeFacelet = [[5, 10], [7, 19], [3, 37], [1, 46], [32, 16], [28, 25], [30, 43], [34, 52], [23, 12], [21, 41], [50, 39], [48, 14]];
+  var cornerColor = [[U, R, F], [U, F, L], [U, L, B], [U, B, R], [D, F, R], [D, L, F], [D, B, L], [D, R, B]];
+  var edgeColor = [[U, R], [U, F], [U, L], [U, B], [D, R], [D, F], [D, L], [D, B], [F, R], [F, L], [B, L], [B, R]];
+
+  // basic quarter-turn cubies (cube after move = cube * move)
+  var URF = 0, UFL = 1, ULB = 2, UBR = 3, DFR = 4, DLF = 5, DBL = 6, DRB = 7;
+  var UR = 0, UF = 1, UL = 2, UB = 3, DR = 4, DF = 5, DL = 6, DB = 7, FR = 8, FL = 9, BL = 10, BR = 11;
+  var BASE = [
+    { cp: [UBR, URF, UFL, ULB, DFR, DLF, DBL, DRB], co: [0, 0, 0, 0, 0, 0, 0, 0],
+      ep: [UB, UR, UF, UL, DR, DF, DL, DB, FR, FL, BL, BR], eo: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { cp: [DFR, UFL, ULB, URF, DRB, DLF, DBL, UBR], co: [2, 0, 0, 1, 1, 0, 0, 2],
+      ep: [FR, UF, UL, UB, BR, DF, DL, DB, DR, FL, BL, UR], eo: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { cp: [UFL, DLF, ULB, UBR, URF, DFR, DBL, DRB], co: [1, 2, 0, 0, 2, 1, 0, 0],
+      ep: [UR, FL, UL, UB, DR, FR, DL, DB, UF, DF, BL, BR], eo: [0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0] },
+    { cp: [URF, UFL, ULB, UBR, DLF, DBL, DRB, DFR], co: [0, 0, 0, 0, 0, 0, 0, 0],
+      ep: [UR, UF, UL, UB, DF, DL, DB, DR, FR, FL, BL, BR], eo: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { cp: [URF, ULB, DBL, UBR, DFR, UFL, DLF, DRB], co: [0, 1, 2, 0, 0, 2, 1, 0],
+      ep: [UR, UF, BL, UB, DR, DF, FL, DB, FR, UL, DL, BR], eo: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { cp: [URF, UFL, UBR, DRB, DFR, DLF, ULB, DBL], co: [0, 0, 1, 2, 0, 0, 2, 1],
+      ep: [UR, UF, UL, BR, DR, DF, DL, BL, FR, FL, UB, DB], eo: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1] }
+  ];
+
+  function ident() { return { cp: [0, 1, 2, 3, 4, 5, 6, 7], co: [0, 0, 0, 0, 0, 0, 0, 0], ep: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], eo: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }; }
+  function mul(a, b) {
+    var c = ident(), i;
+    for (i = 0; i < 8; i++) { c.cp[i] = a.cp[b.cp[i]]; c.co[i] = (a.co[b.cp[i]] + b.co[i]) % 3; }
+    for (i = 0; i < 12; i++) { c.ep[i] = a.ep[b.ep[i]]; c.eo[i] = (a.eo[b.ep[i]] + b.eo[i]) % 2; }
+    return c;
+  }
+  // 18 moves: face*3 + (0 = clockwise, 1 = half turn, 2 = anticlockwise)
+  var MOVES = [], MOVE_NAMES = [];
+  (function () {
+    for (var f = 0; f < 6; f++) {
+      var m = ident();
+      for (var p = 0; p < 3; p++) {
+        m = mul(m, BASE[f]); MOVES.push(m);
+        MOVE_NAMES.push(FACES[f] + (p === 0 ? '' : p === 1 ? '2' : "'"));
+      }
+    }
+  })();
+
+  function copyCube(c) { return { cp: c.cp.slice(), co: c.co.slice(), ep: c.ep.slice(), eo: c.eo.slice() }; }
+
+  // ---------- facelets <-> cubie ----------
+  function fromFacelets(s) { // s: array/string of 54 values in 0..5 or letters
+    var f = [], i, j, k;
+    for (i = 0; i < 54; i++) f.push(typeof s[i] === 'number' ? s[i] : FACES.indexOf(s[i]));
+    var c = ident(), ori, col1, col2, found;
+    c.bad = '';
+    for (i = 0; i < 8; i++) {
+      for (ori = 0; ori < 3; ori++) if (f[cornerFacelet[i][ori]] === U || f[cornerFacelet[i][ori]] === D) break;
+      found = false;
+      if (ori < 3) {
+        col1 = f[cornerFacelet[i][(ori + 1) % 3]]; col2 = f[cornerFacelet[i][(ori + 2) % 3]];
+        for (j = 0; j < 8; j++) if (col1 === cornerColor[j][1] && col2 === cornerColor[j][2]) { c.cp[i] = j; c.co[i] = ori; found = true; break; }
+      }
+      if (!found) c.bad = 'A corner has a colour mix that no real cube corner has: check the corner tiles.';
+    }
+    for (i = 0; i < 12; i++) {
+      found = false;
+      for (j = 0; j < 12; j++) {
+        if (f[edgeFacelet[i][0]] === edgeColor[j][0] && f[edgeFacelet[i][1]] === edgeColor[j][1]) { c.ep[i] = j; c.eo[i] = 0; found = true; break; }
+        if (f[edgeFacelet[i][0]] === edgeColor[j][1] && f[edgeFacelet[i][1]] === edgeColor[j][0]) { c.ep[i] = j; c.eo[i] = 1; found = true; break; }
+      }
+      if (!found && !c.bad) c.bad = 'An edge has a colour mix that no real cube edge has: check the edge tiles.';
+    }
+    return c;
+  }
+  function toFacelets(c) { // -> array of 54 numbers 0..5
+    var f = [], i, n, j, ori;
+    for (i = 0; i < 54; i++) f.push(Math.floor(i / 9));
+    for (i = 0; i < 8; i++) { j = c.cp[i]; ori = c.co[i]; for (n = 0; n < 3; n++) f[cornerFacelet[i][(n + ori) % 3]] = cornerColor[j][n]; }
+    for (i = 0; i < 12; i++) { j = c.ep[i]; ori = c.eo[i]; for (n = 0; n < 2; n++) f[edgeFacelet[i][(n + ori) % 2]] = edgeColor[j][n]; }
+    return f;
+  }
+  function permParity(a) { var p = 0, i, j; for (i = 0; i < a.length; i++) for (j = i + 1; j < a.length; j++) if (a[i] > a[j]) p ^= 1; return p; }
+  // returns '' when the cube can exist, otherwise a plain-English reason
+  function verify(c) {
+    var i, seen = [], s;
+    if (c.bad) return c.bad;
+    for (i = 0; i < 8; i++) seen[i] = 0; for (i = 0; i < 8; i++) seen[c.cp[i]]++;
+    for (i = 0; i < 8; i++) if (seen[i] !== 1) return 'Some corner pieces are read twice or missing: probably one or more corner tiles have the wrong colour.';
+    seen = []; for (i = 0; i < 12; i++) seen[i] = 0; for (i = 0; i < 12; i++) seen[c.ep[i]]++;
+    for (i = 0; i < 12; i++) if (seen[i] !== 1) return 'Some edge pieces are read twice or missing: probably one or more edge tiles have the wrong colour.';
+    s = 0; for (i = 0; i < 8; i++) s += c.co[i]; if (s % 3) return 'One corner looks twisted: check the corner tiles for a wrong colour.';
+    s = 0; for (i = 0; i < 12; i++) s += c.eo[i]; if (s % 2) return 'One edge looks flipped: check the edge tiles for a wrong colour.';
+    if (permParity(c.cp) !== permParity(c.ep)) return 'Two pieces look swapped: check the tiles for a wrong colour (a real cube cannot be in this state).';
+    return '';
+  }
+  // full check on 54 face numbers (0..5): nine of each colour, then do the pieces make a real cube?
+  function verifyFacelets(f) {
+    var k = [0, 0, 0, 0, 0, 0], i;
+    for (i = 0; i < 54; i++) k[f[i]]++;
+    for (i = 0; i < 6; i++) if (k[i] !== 9) return 'Colour counts are off (every colour must appear exactly 9 times): one or more tiles are wrong.';
+    return verify(fromFacelets(f));
+  }
+  function isSolved(c) {
+    for (var i = 0; i < 8; i++) if (c.cp[i] !== i || c.co[i] !== 0) return false;
+    for (i = 0; i < 12; i++) if (c.ep[i] !== i || c.eo[i] !== 0) return false;
+    return true;
+  }
+
+  // ---------- coordinates ----------
+  var CNK = []; (function () { for (var n = 0; n < 13; n++) { CNK[n] = []; for (var k = 0; k < 13; k++) CNK[n][k] = (k === 0) ? 1 : (n === 0 ? 0 : CNK[n - 1][k - 1] + CNK[n - 1][k]); } })();
+  var NTWIST = 2187, NFLIP = 2048, NSLICE = 495, NPERM8 = 40320, NSP = 24;
+
+  function twistOf(co) { var v = 0; for (var i = 0; i < 7; i++) v = v * 3 + co[i]; return v; }
+  function twistSet(v, co) { var s = 0, i; for (i = 6; i >= 0; i--) { co[i] = v % 3; s += co[i]; v = (v - co[i]) / 3; } co[7] = (3 - s % 3) % 3; }
+  function flipOf(eo) { var v = 0; for (var i = 0; i < 11; i++) v = v * 2 + eo[i]; return v; }
+  function flipSet(v, eo) { var s = 0, i; for (i = 10; i >= 0; i--) { eo[i] = v % 2; s += eo[i]; v = (v - eo[i]) / 2; } eo[11] = s % 2; }
+  // slice combination: which 4 of the 12 edge places hold slice edges (ids 8..11)
+  function sliceOf(ep) { var v = 0, j = 0; for (var i = 0; i < 12; i++) if (ep[i] >= 8) { j++; v += CNK[i][j]; } return v; }
+  function sliceSet(v, arr) { // arr[i] = 1 for slice edge places
+    var i, j = 4; for (i = 0; i < 12; i++) arr[i] = 0;
+    for (i = 11; i >= 0 && j > 0; i--) if (v >= CNK[i][j]) { arr[i] = 1; v -= CNK[i][j]; j--; }
+  }
+  function permEnc(a, n) { var v = 0, i, j, c; for (i = 0; i < n - 1; i++) { c = 0; for (j = i + 1; j < n; j++) if (a[j] < a[i]) c++; v = v * (n - i) + c; } return v; }
+  function permDec(v, n, a) {
+    var i, j, c, digits = new Array(n), used = [];
+    for (i = n - 2; i >= 0; i--) { digits[i] = v % (n - i); v = (v - digits[i]) / (n - i); }
+    digits[n - 1] = 0;
+    for (i = 0; i < n; i++) used[i] = false;
+    for (i = 0; i < n; i++) { c = digits[i]; for (j = 0; j < n; j++) if (!used[j]) { if (c === 0) { a[i] = j; used[j] = true; break; } c--; } }
+  }
+
+  // ---------- tables (built once, lazily) ----------
+  var T = null;
+  function build(progress) {
+    if (T) return T; T = {};
+    var m, i, a, b, tmp, mv;
+    progress = progress || function () { };
+    // phase 1 move tables
+    T.twist = []; T.flip = []; T.slice = [];
+    var co = [], eo = [], sl = [], co2 = [], eo2 = [], sl2 = [];
+    for (m = 0; m < 18; m++) {
+      mv = MOVES[m]; T.twist[m] = new Uint16Array(NTWIST); T.flip[m] = new Uint16Array(NFLIP); T.slice[m] = new Uint16Array(NSLICE);
+      for (a = 0; a < NTWIST; a++) { twistSet(a, co); for (i = 0; i < 8; i++) co2[i] = (co[mv.cp[i]] + mv.co[i]) % 3; T.twist[m][a] = twistOf(co2); }
+      for (a = 0; a < NFLIP; a++) { flipSet(a, eo); for (i = 0; i < 12; i++) eo2[i] = (eo[mv.ep[i]] + mv.eo[i]) % 2; T.flip[m][a] = flipOf(eo2); }
+      for (a = 0; a < NSLICE; a++) { sliceSet(a, sl); for (i = 0; i < 12; i++) sl2[i] = sl[mv.ep[i]] ? 8 : 0; T.slice[m][a] = sliceOf(sl2); }
+    }
+    T.sliceGoal = sliceOf(ident().ep);
+    progress(0.1);
+    // phase 2 move tables (moves U U2 U' D D2 D' R2 F2 L2 B2)
+    T.p2 = [0, 1, 2, 9, 10, 11, 4, 7, 13, 16];
+    T.cp = []; T.ep8 = []; T.sp = [];
+    var cpA = [], cpB = [], epA = [], epB = [], spA = [], spB = [];
+    for (m = 0; m < 10; m++) {
+      mv = MOVES[T.p2[m]]; T.cp[m] = new Uint16Array(NPERM8); T.ep8[m] = new Uint16Array(NPERM8); T.sp[m] = new Uint8Array(NSP);
+      for (a = 0; a < NPERM8; a++) {
+        permDec(a, 8, cpA); for (i = 0; i < 8; i++) cpB[i] = cpA[mv.cp[i]]; T.cp[m][a] = permEnc(cpB, 8);
+        permDec(a, 8, epA); for (i = 0; i < 8; i++) epB[i] = epA[mv.ep[i]]; T.ep8[m][a] = permEnc(epB, 8);
+      }
+      for (a = 0; a < NSP; a++) { permDec(a, 4, spA); for (i = 0; i < 4; i++) spB[i] = spA[mv.ep[8 + i] - 8]; T.sp[m][a] = permEnc(spB, 4); }
+    }
+    progress(0.25);
+    // pruning tables by breadth-first search from the solved state
+    function prune(nA, nB, tA, tB, nm, goalA, goalB) {
+      var size = nA * nB, t = new Int8Array(size), d = 0, cnt = 1, idx, ai, bi, mm, k, ni;
+      for (k = 0; k < size; k++) t[k] = -1;
+      t[goalA * nB + goalB] = 0;
+      while (cnt > 0) {
+        cnt = 0;
+        for (idx = 0; idx < size; idx++) {
+          if (t[idx] !== d) continue;
+          ai = (idx / nB) | 0; bi = idx - ai * nB;
+          for (mm = 0; mm < nm; mm++) { ni = tA[mm][ai] * nB + tB[mm][bi]; if (t[ni] < 0) { t[ni] = d + 1; cnt++; } }
+        }
+        d++;
+      }
+      return t;
+    }
+    T.pTwist = prune(NTWIST, NSLICE, T.twist, T.slice, 18, 0, T.sliceGoal); progress(0.45);
+    T.pFlip = prune(NFLIP, NSLICE, T.flip, T.slice, 18, 0, T.sliceGoal); progress(0.65);
+    T.pCp = prune(NPERM8, NSP, T.cp, T.sp, 10, 0, 0); progress(0.85);
+    T.pEp = prune(NPERM8, NSP, T.ep8, T.sp, 10, 0, 0); progress(1);
+    return T;
+  }
+
+  // ---------- two-phase search ----------
+  function solve(cube, opts) {
+    opts = opts || {};
+    var err = verify(cube); if (err) return { error: err };
+    if (isSolved(cube)) return { moves: [] };
+    build();
+    var maxLen = opts.maxLen || 26, extraMs = opts.extraMs === undefined ? 400 : opts.extraMs, limitMs = opts.limitMs || 8000;
+    var t0 = Date.now(), best = null, path = [], tw0 = twistOf(cube.co), fl0 = flipOf(cube.eo), sl0 = sliceOf(cube.ep);
+    var deadline = Infinity, solMs = 0;
+
+    function phase2(c, maxD) {
+      var cpv = permEnc(c.cp, 8), epv = permEnc(c.ep.slice(0, 8), 8), sp = [], i;
+      for (i = 0; i < 4; i++) sp[i] = c.ep[8 + i] - 8;
+      var spv = permEnc(sp, 4), p2path = [];
+      function h(a, b, s) { var x = T.pCp[a * NSP + s], y = T.pEp[b * NSP + s]; return x > y ? x : y; }
+      function rec(a, b, s, g, lim, last) {
+        var hh = h(a, b, s);
+        if (hh === 0) return true;
+        if (g + hh > lim) return false;
+        for (var m = 0; m < 10; m++) {
+          var face = (T.p2[m] / 3) | 0;
+          if (last >= 0) { if (face === last) continue; if (face % 3 === last % 3 && face < last) continue; }
+          p2path[g] = T.p2[m];
+          if (rec(T.cp[m][a], T.ep8[m][b], T.sp[m][s], g + 1, lim, face)) return true;
+        }
+        return false;
+      }
+      for (var lim = 0; lim <= maxD; lim++) {
+        p2path.length = 0;
+        if (rec(cpv, epv, spv, 0, lim, -1)) return p2path.slice(0, lim);
+      }
+      return null;
+    }
+
+    function rec1(tw, fl, sl, g, lim, last) {
+      var a = T.pTwist[tw * NSLICE + sl], b = T.pFlip[fl * NSLICE + sl], hh = a > b ? a : b;
+      if (g + hh > lim) return false;
+      if (hh === 0 && g === lim) {
+        // phase 1 finished: build cubie and try phase 2
+        var c = cube, i;
+        for (i = 0; i < g; i++) c = mul(c, MOVES[path[i]]);
+        var allowed = (best ? best.length - 1 : maxLen) - g;
+        if (allowed < 0) return false;
+        var p2 = phase2(c, allowed);
+        if (p2) {
+          best = path.slice(0, g).concat(p2);
+          if (!solMs) { solMs = Date.now(); deadline = solMs + extraMs; }
+          if (best.length <= (opts.goodEnough || 21)) return true;
+        }
+        return Date.now() > deadline;
+      }
+      if (g >= lim) return false;
+      if (Date.now() > Math.min(deadline, t0 + limitMs)) return true;
+      for (var m = 0; m < 18; m++) {
+        var face = (m / 3) | 0;
+        if (last >= 0) { if (face === last) continue; if (face % 3 === last % 3 && face < last) continue; }
+        path[g] = m;
+        if (rec1(T.twist[m][tw], T.flip[m][fl], T.slice[m][sl], g + 1, lim, face)) return true;
+      }
+      return false;
+    }
+    for (var lim = 0; lim <= 14; lim++) {
+      if (rec1(tw0, fl0, sl0, 0, lim, -1)) break;
+      if (best && Date.now() > deadline) break;
+    }
+    if (!best) return { error: 'No solution found in time: please re-check the tile colours.' };
+    return { moves: simplify(best), ms: Date.now() - t0 };
+  }
+
+  // merge neighbouring turns of the same face (e.g. R then R -> R2)
+  function simplify(mv) {
+    var out = [], i, last, f, p, q;
+    for (i = 0; i < mv.length; i++) {
+      f = (mv[i] / 3) | 0; p = (mv[i] % 3) + 1;
+      if (out.length && ((out[out.length - 1] / 3) | 0) === f) {
+        last = out.pop(); q = (last % 3) + 1; p = (p + q) % 4;
+        if (p) out.push(f * 3 + p - 1);
+      } else out.push(f * 3 + p - 1);
+    }
+    return out;
+  }
+  function applyMoves(cube, moves) { var c = cube; for (var i = 0; i < moves.length; i++) c = mul(c, MOVES[moves[i]]); return c; }
+  function scramble(n, rnd) {
+    rnd = rnd || Math.random; var m = [], last = -1, f;
+    while (m.length < n) { f = (rnd() * 6) | 0; if (f === last) continue; last = f; m.push(f * 3 + ((rnd() * 3) | 0)); }
+    return m;
+  }
+
+  return {
+    FACES: FACES, MOVES: MOVES, MOVE_NAMES: MOVE_NAMES, ident: ident, mul: mul, copyCube: copyCube,
+    fromFacelets: fromFacelets, toFacelets: toFacelets, verify: verify, verifyFacelets: verifyFacelets, isSolved: isSolved,
+    build: build, solve: solve, applyMoves: applyMoves, scramble: scramble, BASE: BASE
+  };
+})();
+if (typeof module !== 'undefined') module.exports = RC;
+</script>
+<script>
+/* RubiKsolver colour reader: tiles are matched to the six centre colours, then balanced to exactly 9 per colour. */
+var RCcolor = (function () {
+  'use strict';
+  // display palette (name, sRGB)
+  var STD = [['white', [245, 245, 240]], ['yellow', [250, 215, 20]], ['red', [210, 25, 45]], ['orange', [255, 125, 15]], ['blue', [15, 75, 210]], ['green', [20, 170, 65]]];
+  function lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function lab(rgb) {
+    var r = lin(rgb[0]), g = lin(rgb[1]), b = lin(rgb[2]);
+    var x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, y = 0.2126 * r + 0.7152 * g + 0.0722 * b, z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+    function f(t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }
+    var fx = f(x), fy = f(y), fz = f(z);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  // lightness counts less than colour: lighting changes between photos
+  function dist(a, b) { var dl = (a[0] - b[0]) * 0.55, da = a[1] - b[1], db = a[2] - b[2]; return Math.sqrt(dl * dl + da * da + db * db); }
+
+  // samples: 54 rgb triples in facelet order (U R F D L B, 9 each, centre = index 4 of each face)
+  function classify(samples) {
+    var labs = samples.map(lab), cen = [], f, s, c, i, j;
+    for (f = 0; f < 6; f++) cen[f] = labs[f * 9 + 4];
+    var minCen = 1e9;
+    for (i = 0; i < 6; i++) for (j = i + 1; j < 6; j++) minCen = Math.min(minCen, dist(cen[i], cen[j]));
+    var cost = [], lab_ = [];
+    for (s = 0; s < 54; s++) { cost[s] = []; for (c = 0; c < 6; c++) cost[s][c] = dist(labs[s], cen[c]); }
+    var nearest = [];
+    for (s = 0; s < 54; s++) {
+      if (s % 9 === 4) { lab_[s] = (s / 9) | 0; nearest[s] = lab_[s]; continue; }
+      var bc = 0; for (c = 1; c < 6; c++) if (cost[s][c] < cost[s][bc]) bc = c;
+      lab_[s] = bc; nearest[s] = bc;
+    }
+    function counts() { var k = [0, 0, 0, 0, 0, 0]; for (var q = 0; q < 54; q++) k[lab_[q]]++; return k; }
+    // balance: move the cheapest stickers from crowded colours to short colours
+    for (var guard = 0; guard < 200; guard++) {
+      var k = counts(), over = -1, under = -1;
+      for (c = 0; c < 6; c++) { if (k[c] > 9 && (over < 0 || k[c] > k[over])) over = c; if (k[c] < 9 && (under < 0 || k[c] < k[under])) under = c; }
+      if (over < 0 || under < 0) break;
+      var bestS = -1, bestD = 1e9;
+      for (s = 0; s < 54; s++) if (s % 9 !== 4 && lab_[s] === over) { var d = cost[s][under] - cost[s][over]; if (d < bestD) { bestD = d; bestS = s; } }
+      if (bestS < 0) break; lab_[bestS] = under;
+    }
+    // swap polish
+    for (var round = 0; round < 6; round++) {
+      var changed = false;
+      for (var a = 0; a < 54; a++) {
+        if (a % 9 === 4) continue;
+        for (var b = a + 1; b < 54; b++) {
+          if (b % 9 === 4 || lab_[a] === lab_[b]) continue;
+          if (cost[a][lab_[b]] + cost[b][lab_[a]] + 1e-9 < cost[a][lab_[a]] + cost[b][lab_[b]]) { var t = lab_[a]; lab_[a] = lab_[b]; lab_[b] = t; changed = true; }
+        }
+      }
+      if (!changed) break;
+    }
+    // doubt flags
+    var flags = [];
+    for (s = 0; s < 54; s++) {
+      if (s % 9 === 4) { flags[s] = false; continue; }
+      var other = 1e9; for (c = 0; c < 6; c++) if (c !== lab_[s] && cost[s][c] < other) other = cost[s][c];
+      var ratio = cost[s][lab_[s]] / Math.max(other, 0.001);
+      flags[s] = (lab_[s] !== nearest[s]) || ratio > 0.72;
+    }
+    // map each face centre to the closest display colour (best one-to-one match)
+    var best = null, bestSum = 1e9, perm = [0, 1, 2, 3, 4, 5], stdLab = STD.map(function (x) { return lab(x[1]); });
+    (function heap(n) {
+      if (n === 1) { var sum = 0; for (var q = 0; q < 6; q++) sum += dist(cen[q], stdLab[perm[q]]); if (sum < bestSum) { bestSum = sum; best = perm.slice(); } return; }
+      for (var q = 0; q < n; q++) { heap(n - 1); var j2 = n % 2 ? 0 : q, tmp = perm[j2]; perm[j2] = perm[n - 1]; perm[n - 1] = tmp; }
+    })(6);
+    return { labels: lab_, flags: flags, minCenterDist: minCen, palette: best };
+  }
+  // median of a list of numbers
+  function median(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
+  return { STD: STD, classify: classify, lab: lab, dist: dist, median: median };
+})();
+if (typeof module !== 'undefined') module.exports = RCcolor;
+
+</script>
+<script>
+(function () {
+'use strict';
+var RC = new Function(document.getElementById('engine-src').textContent + '\nreturn RC;')();
+var CC = RCcolor;
+var $ = function (id) { return document.getElementById(id); };
+
+/* ---------- constants ---------- */
+var FACE_NAME = ['UP', 'RIGHT', 'FRONT', 'DOWN', 'LEFT', 'BACK'];       // facelet face numbers: U0 R1 F2 D3 L4 B5
+var FACE_POS = [[1, 0], [2, 1], [1, 1], [1, 2], [0, 1], [3, 1]];       // place of each face in the unfolded net
+var STEPS = [
+  { face: 2, tip: 'your TOP edge at the top of the picture', text: 'Hold ANY face of the cube to the camera. Decide which edge is your TOP and keep it on top for the next steps.' },
+  { face: 1, tip: 'TOP edge still at the top of the picture', text: 'Turn the whole cube sideways so the face that was on your RIGHT now looks at the camera. TOP stays on top.' },
+  { face: 5, tip: 'TOP edge still at the top of the picture', text: 'Turn it sideways the same way once more. TOP still on top.' },
+  { face: 4, tip: 'TOP edge still at the top of the picture', text: 'Same sideways turn once more. TOP still on top.' },
+  { face: 0, tip: 'FRONT face edge at the BOTTOM of the picture', text: 'Go back to the first (FRONT) face, then tilt the cube so its TOP face looks at the camera. The front face ends up at the bottom of the picture.' },
+  { face: 3, tip: 'FRONT face edge at the TOP of the picture', text: 'Back to the FRONT face, then tilt the other way so the BOTTOM face looks at the camera. The front face ends up at the top of the picture.' }
+];
+function rgbCss(c) { return 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')'; }
+
+/* ---------- state ---------- */
+var faceSamples = [null, null, null, null, null, null];   // per face: 9 x [r,g,b]
+var step = 0;               // index in STEPS
+var returnToCheck = false;  // true while re-scanning a single face from the check screen
+var result = null;          // {labels, flags, palette}
+var fixed = {};             // tile index -> label set by hand
+var selTile = -1;
+var route = null;           // {moves, states, k}
+
+/* ---------- three-size panels ---------- */
+document.querySelectorAll('.panel').forEach(function (p) {
+  var b = p.querySelector('.psize'), next = { '2': '1', '1': '0', '0': '2' };
+  b.onclick = function () { p.dataset.size = next[p.dataset.size]; b.innerHTML = p.dataset.size === '2' ? '&#9662;' : p.dataset.size === '1' ? '&#9656;' : '&#9679;'; };
+});
+
+/* ---------- screens ---------- */
+function show(id) { ['scan', 'check', 'route'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); window.scrollTo(0, 0); current = id; }
+var current = 'scan';
+
+/* ---------- worker ---------- */
+var worker = null, onSolved = null;
+try {
+  var src = document.getElementById('engine-src').textContent +
+    '\nonmessage=function(e){var d=e.data;try{if(d.cmd==="warm"){RC.build();postMessage({type:"ready"});}' +
+    'else if(d.cmd==="solve"){var c=RC.fromFacelets(d.f);postMessage({type:"solved",r:RC.solve(c)});}}' +
+    'catch(err){postMessage({type:"solved",r:{error:String(err)}});}};';
+  worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  worker.onmessage = function (e) { if (e.data.type === 'solved' && onSolved) onSolved(e.data.r); };
+  worker.onerror = function () { worker = null; };
+  worker.postMessage({ cmd: 'warm' });
+} catch (e) { worker = null; }
+function solveAsync(f, cb) {
+  onSolved = cb;
+  if (worker) worker.postMessage({ cmd: 'solve', f: f });
+  else setTimeout(function () { cb(RC.solve(RC.fromFacelets(f))); }, 30);
+}
+
+/* ---------- net drawing ---------- */
+function drawNet(cv, o) {
+  var ctx = cv.getContext('2d'), W = cv.width, H = cv.height, fs = W / 4, t = fs / 3, g = Math.max(2, t * 0.07), f, i, p, x, y;
+  ctx.clearRect(0, 0, W, H);
+  for (f = 0; f < 6; f++) {
+    p = FACE_POS[f];
+    for (i = 0; i < 9; i++) {
+      x = p[0] * fs + (i % 3) * t; y = p[1] * fs + ((i / 3) | 0) * t;
+      var s = f * 9 + i, col = o.color(s);
+      ctx.fillStyle = col || '#161616';
+      roundRect(ctx, x + g / 2, y + g / 2, t - g, t - g, t * 0.14); ctx.fill();
+      if (!col) { ctx.strokeStyle = '#333'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); }
+      if (i === 4 && o.letters) {
+        ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = 'bold ' + (t * 0.5) + 'px "VT323",monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('URFDLB'[f], x + t / 2, y + t / 2 + 1);
+      }
+      if (o.flag && o.flag(s)) {
+        var a = 0.5 + 0.5 * Math.sin(Date.now() / 220);
+        ctx.strokeStyle = 'rgba(255,204,0,' + (0.45 + 0.55 * a) + ')'; ctx.lineWidth = 3; ctx.setLineDash([5, 3]);
+        roundRect(ctx, x + g / 2 + 1, y + g / 2 + 1, t - g - 2, t - g - 2, t * 0.14); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#ffcc00'; ctx.font = 'bold ' + (t * 0.55) + 'px "VT323",monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('?', x + t / 2, y + t / 2 + 1);
+      }
+      if (o.sel === s) { ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 4; roundRect(ctx, x + 1, y + 1, t - 2, t - 2, t * 0.16); ctx.stroke(); }
+    }
+    if (o.faceRing && o.faceRing(f)) {
+      var pulse = 0.55 + 0.45 * Math.sin(Date.now() / 250);
+      ctx.strokeStyle = 'rgba(255,60,120,' + pulse + ')'; ctx.lineWidth = 4; roundRect(ctx, p[0] * fs + 2, p[1] * fs + 2, fs - 4, fs - 4, 8); ctx.stroke();
+    }
+  }
+  if (o.arrow) drawArrow(ctx, o.arrow, fs, t);
+}
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function drawArrow(ctx, a, fs, t) {
+  var p = FACE_POS[a.face], cx = p[0] * fs + fs / 2, cy = p[1] * fs + fs / 2, r = fs * 0.34;
+  ctx.save();
+  ctx.strokeStyle = '#ff3c78'; ctx.fillStyle = '#ff3c78'; ctx.lineWidth = Math.max(5, t * 0.16); ctx.lineCap = 'round'; ctx.shadowColor = '#ff3c78'; ctx.shadowBlur = 14;
+  roundRect(ctx, p[0] * fs + 2, p[1] * fs + 2, fs - 4, fs - 4, 8); ctx.lineWidth = 4; ctx.stroke();
+  ctx.lineWidth = Math.max(6, t * 0.17);
+  var ccw = a.power === 2;
+  ctx.beginPath();
+  if (a.power === 1) ctx.arc(cx, cy, r, -2.6, 2.4, false);       // half turn: long arc with a 2 in the middle
+  else if (!ccw) ctx.arc(cx, cy, r, -2.4, 0.9, false);           // clockwise
+  else ctx.arc(cx, cy, r, -0.75, -4.05, true);                   // anticlockwise
+  ctx.stroke();
+  // arrow head at the end of the arc
+  var endAng = a.power === 2 ? -4.05 : (a.power === 1 ? 2.4 : 0.9), dir = ccw ? -1 : 1;
+  var ex = cx + r * Math.cos(endAng), ey = cy + r * Math.sin(endAng), tx = -Math.sin(endAng) * dir, ty = Math.cos(endAng) * dir, nx = Math.cos(endAng), ny = Math.sin(endAng), hs = t * 0.45;
+  ctx.beginPath(); ctx.moveTo(ex + tx * hs, ey + ty * hs); ctx.lineTo(ex - tx * hs * 0.1 + nx * hs * 0.65, ey - ty * hs * 0.1 + ny * hs * 0.65); ctx.lineTo(ex - tx * hs * 0.1 - nx * hs * 0.65, ey - ty * hs * 0.1 - ny * hs * 0.65); ctx.closePath(); ctx.fill();
+  if (a.power === 1) { ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.font = 'bold ' + (t * 0.95) + 'px "VT323",monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('2', cx, cy + 2); }
+  ctx.restore();
+}
+function hitTile(cv, ev) {
+  var r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * cv.width / r.width, y = (ev.clientY - r.top) * cv.height / r.height, fs = cv.width / 4, f, p;
+  for (f = 0; f < 6; f++) {
+    p = FACE_POS[f];
+    if (x >= p[0] * fs && x < (p[0] + 1) * fs && y >= p[1] * fs && y < (p[1] + 1) * fs) {
+      var cx = Math.min(2, Math.floor((x - p[0] * fs) / (fs / 3))), cy = Math.min(2, Math.floor((y - p[1] * fs) / (fs / 3)));
+      return f * 9 + cy * 3 + cx;
+    }
+  }
+  return -1;
+}
+
+/* ---------- camera ---------- */
+var video = $('vid'), cam = $('cam'), cctx = cam.getContext('2d', { willReadFrequently: true });
+var stream = null, facing = 'environment', videoReady = false, lastSamples = null, lastSampleAt = 0;
+var autoOn = false, stable = 0, armed = true, prevSample = null, cooldown = 0, stillImage = null;
+
+function startCamera() {
+  $('camMsg').textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('camMsg').textContent = 'This browser has no camera access here (it needs https). Use the PHOTO button instead.'; return; }
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  videoReady = false;
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false })
+    .then(function (s) {
+      stream = s; video.srcObject = s; video.play();
+      video.onloadedmetadata = function () { videoReady = true; stillImage = null; $('camCover').classList.add('hidden'); };
+    })
+    .catch(function (e) { $('camCover').classList.remove('hidden'); $('camMsg').textContent = 'Camera said no (' + (e && e.name || 'error') + '). Allow the camera for this page, or use the PHOTO button.'; });
+}
+function gridGeom() { var W = cam.width, side = W * 0.72, x0 = (W - side) / 2; return { W: W, side: side, x0: x0, cell: side / 3 }; }
+function sampleGrid() {
+  var g = gridGeom(), out = [], i, half = Math.round(g.cell * 0.16);
+  for (i = 0; i < 9; i++) {
+    var cx = Math.round(g.x0 + ((i % 3) + 0.5) * g.cell), cy = Math.round(g.x0 + (((i / 3) | 0) + 0.5) * g.cell);
+    var d = cctx.getImageData(cx - half, cy - half, half * 2, half * 2).data, R = [], G = [], B = [], k;
+    for (k = 0; k < d.length; k += 4) { R.push(d[k]); G.push(d[k + 1]); B.push(d[k + 2]); }
+    out.push([CC.median(R), CC.median(G), CC.median(B)]);
+  }
+  return out;
+}
+function drawFrame() {
+  requestAnimationFrame(drawFrame);
+  if (current === 'scan') {
+    var W = cam.width;
+    if (stillImage) { cctx.drawImage(stillImage.c, 0, 0); }
+    else if (videoReady && video.videoWidth) {
+      var vw = video.videoWidth, vh = video.videoHeight, s = Math.min(vw, vh);
+      cctx.drawImage(video, (vw - s) / 2, (vh - s) / 2, s, s, 0, 0, W, W);
+    } else { cctx.fillStyle = '#050505'; cctx.fillRect(0, 0, W, W); }
+    var now = performance.now();
+    if ((videoReady || stillImage) && now - lastSampleAt > 110) { lastSamples = sampleGrid(); lastSampleAt = now; autoCheck(lastSamples, now); }
+    drawOverlay();
+  }
+}
+function drawOverlay() {
+  var g = gridGeom(), i;
+  cctx.save();
+  cctx.strokeStyle = 'rgba(0,229,255,.9)'; cctx.lineWidth = 3; cctx.shadowColor = '#00e5ff'; cctx.shadowBlur = 8;
+  cctx.strokeRect(g.x0, g.x0, g.side, g.side);
+  cctx.lineWidth = 1.5; cctx.globalAlpha = .7; cctx.beginPath();
+  for (i = 1; i < 3; i++) { cctx.moveTo(g.x0 + i * g.cell, g.x0); cctx.lineTo(g.x0 + i * g.cell, g.x0 + g.side); cctx.moveTo(g.x0, g.x0 + i * g.cell); cctx.lineTo(g.x0 + g.side, g.x0 + i * g.cell); }
+  cctx.stroke(); cctx.globalAlpha = 1; cctx.shadowBlur = 0;
+  if (lastSamples) for (i = 0; i < 9; i++) {
+    var cx = g.x0 + ((i % 3) + 0.5) * g.cell, cy = g.x0 + (((i / 3) | 0) + 0.5) * g.cell;
+    cctx.beginPath(); cctx.arc(cx, cy, g.cell * 0.13, 0, 7); cctx.fillStyle = rgbCss(lastSamples[i]); cctx.fill(); cctx.lineWidth = 3; cctx.strokeStyle = '#fff'; cctx.stroke();
+  }
+  cctx.fillStyle = 'rgba(0,0,0,.6)'; cctx.fillRect(0, 0, g.W, g.x0 * 0.9);
+  cctx.fillStyle = '#ffcc00'; cctx.font = '30px "VT323","Courier New",monospace'; cctx.textAlign = 'center'; cctx.textBaseline = 'middle';
+  cctx.fillText('\u25B2 ' + STEPS[step].tip, g.W / 2, g.x0 * 0.45, g.W - 24);
+  cctx.restore();
+}
+function autoCheck(s, now) {
+  if (!autoOn || now < cooldown) return;
+  var diff = 0, i;
+  if (prevSample) for (i = 0; i < 9; i++) for (var c = 0; c < 3; c++) diff = Math.max(diff, Math.abs(s[i][c] - prevSample[i][c]));
+  else diff = 999;
+  prevSample = s;
+  if (diff < 12) stable++; else { stable = 0; armed = true; }
+  if (stable >= 8 && armed) { armed = false; stable = 0; cooldown = now + 1500; snap(s.map(function (c) { return c.slice(); })); }
+}
+
+/* ---------- scan flow ---------- */
+function buildDots() {
+  var d = $('dots'); d.innerHTML = '';
+  STEPS.forEach(function (st, i) {
+    var b = document.createElement('button'); b.className = 'dot' + (faceSamples[st.face] ? ' done' : '') + (i === step ? ' cur' : '');
+    b.textContent = 'FRBLUD'[i]; b.title = FACE_NAME[st.face];
+    b.onclick = function () { step = i; refreshScan(); }; d.appendChild(b);
+  });
+}
+function refreshScan() {
+  var st = STEPS[step];
+  $('gTitle').textContent = 'SCAN ' + (step + 1) + ' / 6 \u00B7 ' + FACE_NAME[st.face];
+  $('gText').textContent = st.text + (faceSamples[st.face] ? '  (already scanned: SNAP again to replace it)' : '');
+  buildDots(); drawMini();
+}
+function drawMini() {
+  drawNet($('miniNet'), {
+    color: function (s) { var f = (s / 9) | 0, sm = faceSamples[f]; return sm ? rgbCss(sm[s % 9]) : null; },
+    faceRing: function (f) { return f === STEPS[step].face; }
+  });
+}
+function snap(samples) {
+  if (!samples) return;
+  faceSamples[STEPS[step].face] = samples.map(function (c) { return c.slice(); });
+  if (navigator.vibrate) navigator.vibrate(35);
+  var nm = -1, i;
+  for (i = 0; i < 6; i++) if (!faceSamples[STEPS[i].face]) { nm = i; break; }
+  if (nm < 0) { returnToCheck = false; goCheck(); return; }
+  step = nm; refreshScan();
+}
+$('snap').onclick = function () {
+  if (!lastSamples || !(videoReady || stillImage)) { $('camMsg').textContent = 'Start the camera first (or use PHOTO).'; $('camCover').classList.remove('hidden'); return; }
+  snap(sampleGrid());
+};
+$('startCam').onclick = startCamera;
+$('flip').onclick = function () { facing = facing === 'environment' ? 'user' : 'environment'; startCamera(); };
+$('auto').onclick = function () { autoOn = !autoOn; stable = 0; armed = true; $('auto').textContent = 'AUTO: ' + (autoOn ? 'ON' : 'OFF'); };
+$('up').onclick = function () { $('file').click(); };
+$('file').onchange = function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  var img = new Image();
+  img.onload = function () {
+    var c = document.createElement('canvas'); c.width = c.height = cam.width; var x = c.getContext('2d'), s = Math.min(img.width, img.height);
+    x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, c.width, c.height);
+    stillImage = { c: c }; $('camCover').classList.add('hidden'); URL.revokeObjectURL(img.src);
+    $('camMsg').textContent = '';
+  };
+  img.src = URL.createObjectURL(f); this.value = '';
+};
+
+/* ---------- check screen ---------- */
+function allSampled() { return faceSamples.every(function (s) { return !!s; }); }
+function classifyAll() {
+  var flat = []; faceSamples.forEach(function (fs) { fs.forEach(function (c) { flat.push(c); }); });
+  var r = CC.classify(flat);
+  Object.keys(fixed).forEach(function (k) { r.labels[k] = fixed[k]; r.flags[k] = false; });
+  result = r;
+}
+function goCheck() { classifyAll(); selTile = -1; $('palRow').classList.add('hidden'); show('check'); refreshCheck(); }
+function palCss(label) { return rgbCss(CC.STD[result.palette[label]][1]); }
+function palName(label) { return CC.STD[result.palette[label]][0]; }
+function refreshCheck() {
+  var cv = $('netCheck');
+  drawNet(cv, { color: function (s) { return palCss(result.labels[s]); }, flag: function (s) { return result.flags[s]; }, sel: selTile, letters: true });
+  var k = [0, 0, 0, 0, 0, 0], i, allOk = true;
+  result.labels.forEach(function (l) { k[l]++; });
+  $('counts').innerHTML = '';
+  for (i = 0; i < 6; i++) { var sp = document.createElement('span'); sp.className = k[i] === 9 ? 'ok' : 'bad'; sp.innerHTML = '<i class="sw" style="background:' + palCss(i) + '"></i>' + k[i] + '/9'; $('counts').appendChild(sp); }
+  var msg = RC.verifyFacelets(result.labels), st = $('status');
+  var doubt = result.flags.filter(Boolean).length;
+  if (result.minCenterDist < 12) { st.className = 'status bad'; st.textContent = 'Two centre colours look almost the same: re-scan with better light (daylight is best, avoid glare).'; allOk = false; }
+  else if (msg) { st.className = 'status bad'; st.textContent = msg + (doubt ? '  Look at the tiles marked ?' : ''); allOk = false; }
+  else if (doubt) { st.className = 'status ok'; st.textContent = 'This is a real cube, but ' + doubt + ' tile' + (doubt > 1 ? 's' : '') + ' (?) are doubtful. If they match your cube, press SOLVE. If not, tap them or re-scan.'; }
+  else { st.className = 'status ok'; st.textContent = 'All 54 tiles recognised. This is a real cube. Ready!'; }
+  $('solveBtn').disabled = !allOk;
+  var rr = $('retakeRow'); rr.innerHTML = '';
+  STEPS.forEach(function (stp, idx) {
+    var f = stp.face, b = document.createElement('button'), bad = result.flags.slice(f * 9, f * 9 + 9).some(Boolean);
+    b.className = 'small' + (bad ? ' hot' : ''); b.textContent = FACE_NAME[f] + (bad ? ' ?' : '');
+    b.onclick = function () { retake(idx); }; rr.appendChild(b);
+  });
+}
+function retake(idx) {
+  var f = STEPS[idx].face; faceSamples[f] = null;
+  Object.keys(fixed).forEach(function (k) { if (((k / 9) | 0) === f) delete fixed[k]; });
+  step = idx; returnToCheck = true; show('scan'); refreshScan();
+}
+$('netCheck').addEventListener('click', function (ev) {
+  var s = hitTile(this, ev); if (s < 0) return;
+  if (s % 9 === 4) { selTile = -1; $('palRow').classList.add('hidden'); return; }   // centres define the colours
+  selTile = s; var row = $('palRow'); row.classList.remove('hidden'); row.innerHTML = '';
+  for (var l = 0; l < 6; l++) (function (l) {
+    var b = document.createElement('button'); b.style.background = palCss(l); b.title = palName(l); b.innerHTML = result.labels[s] === l ? '&#10003;' : ''; b.style.color = '#000';
+    b.onclick = function () { fixed[s] = l; result.labels[s] = l; result.flags[s] = false; selTile = -1; row.classList.add('hidden'); refreshCheck(); };
+    row.appendChild(b);
+  })(l);
+  refreshCheck();
+});
+$('solveBtn').onclick = function () {
+  $('solveBtn').disabled = true; $('thinking').classList.remove('hidden'); $('thinkTxt').textContent = 'Thinking\u2026 (the first time the solver builds its brain, about a second)';
+  var f = result.labels.slice();
+  solveAsync(f, function (r) {
+    $('thinking').classList.add('hidden'); $('solveBtn').disabled = false;
+    if (r.error) { $('status').className = 'status bad'; $('status').textContent = r.error; return; }
+    startRoute(f, r.moves);
+  });
+};
+function startOver() { faceSamples = [null, null, null, null, null, null]; fixed = {}; result = null; step = 0; returnToCheck = false; stopPlay(); show('scan'); refreshScan(); }
+$('over1').onclick = startOver; $('over2').onclick = startOver;
+$('demo').onclick = function () {
+  var cube = RC.applyMoves(RC.ident(), RC.scramble(22)), f = RC.toFacelets(cube), pal = [0, 2, 5, 1, 3, 4];   // white, red, green, yellow, orange, blue
+  for (var fc = 0; fc < 6; fc++) { faceSamples[fc] = []; for (var i = 0; i < 9; i++) { var c = CC.STD[pal[f[fc * 9 + i]]][1]; faceSamples[fc].push([c[0] - 6 + Math.random() * 12, c[1] - 6 + Math.random() * 12, c[2] - 6 + Math.random() * 12]); } }
+  goCheck();
+};
+
+/* ---------- route ---------- */
+var timer = null;
+var MOVE_FACE_WORD = ['UP', 'RIGHT', 'FRONT', 'DOWN', 'LEFT', 'BACK'];
+function startRoute(labels, moves) {
+  var start = RC.fromFacelets(labels), states = [], k;
+  for (k = 0; k <= moves.length; k++) states.push(RC.toFacelets(RC.applyMoves(start, moves.slice(0, k))));
+  route = { moves: moves, states: states, k: 0 };
+  $('orientTxt').innerHTML = 'FRONT centre = <i class="sw" style="background:' + palCss(2) + '"></i><b>' + palName(2) + '</b> toward you, UP centre = <i class="sw" style="background:' + palCss(0) + '"></i><b>' + palName(0) + '</b> on top. (That is how you first held it for the FRONT scan.) Keep it that way: only the layers turn, never re-hold the cube.';
+  var ch = $('chips'); ch.innerHTML = '';
+  if (!moves.length) { $('bigMove').textContent = '\u2713'; $('sayMove').textContent = 'This cube is already solved!'; }
+  moves.forEach(function (m, i) {
+    var b = document.createElement('button'); b.className = 'chip'; b.textContent = RC.MOVE_NAMES[m]; b.onclick = function () { stopPlay(); goStep(i + 1); }; ch.appendChild(b);
+  });
+  var fl = document.createElement('span'); fl.className = 'flag'; fl.textContent = '\uD83C\uDFC1'; ch.appendChild(fl);
+  show('route'); goStep(0);
+}
+function goStep(k) {
+  if (!route) return; k = Math.max(0, Math.min(route.moves.length, k)); route.k = k;
+  var n = route.moves.length, f = route.states[k], next = k < n ? route.moves[k] : -1;
+  $('stepNo').textContent = 'Step ' + k + ' / ' + n; $('togo').textContent = (n - k) + ' to go';
+  $('barFill').style.width = (n ? 100 * k / n : 100) + '%';
+  var chips = $('chips').querySelectorAll('.chip');
+  chips.forEach(function (c, i) { c.className = 'chip' + (i < k ? ' done' : '') + (i === k ? ' cur' : ''); });
+  if (chips[k]) chips[k].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  if (next >= 0) {
+    var fc = (next / 3) | 0, p = next % 3;
+    $('bigMove').textContent = RC.MOVE_NAMES[next];
+    $('sayMove').innerHTML = 'Turn the <b>' + MOVE_FACE_WORD[fc] + '</b> face (<i class="sw" style="background:' + palCss(fc) + '"></i>' + palName(fc) + ' centre) ' + (p === 0 ? '<b>a quarter turn clockwise</b>' : p === 2 ? '<b>a quarter turn anticlockwise</b>' : '<b>a half turn</b> (two quarter turns, either way)') + ', looking straight at that face.';
+  } else { $('bigMove').textContent = '\uD83C\uDFC1'; $('sayMove').innerHTML = n ? '<b>Solved!</b> Every face should be one colour now. :@D' : 'Already solved!'; }
+  drawNet($('netRoute'), { color: function (s) { return palCss(f[s]); }, arrow: next >= 0 ? { face: (next / 3) | 0, power: next % 3 } : null, letters: true });
+  $('prev').disabled = k === 0; $('next').disabled = k >= n;
+  if (k >= n) stopPlay();
+}
+function stopPlay() { if (timer) { clearInterval(timer); timer = null; } $('play').innerHTML = '&#9654; PLAY'; }
+function startPlay() {
+  if (!route) return; if (route.k >= route.moves.length) goStep(0);
+  $('play').innerHTML = '&#10074;&#10074; PAUSE';
+  timer = setInterval(function () { goStep(route.k + 1); }, +$('speed').value);
+}
+$('play').onclick = function () { timer ? stopPlay() : startPlay(); };
+$('prev').onclick = function () { stopPlay(); goStep(route.k - 1); };
+$('next').onclick = function () { stopPlay(); goStep(route.k + 1); };
+$('restart').onclick = function () { stopPlay(); goStep(0); };
+$('speed').onchange = function () { if (timer) { stopPlay(); startPlay(); } };
+document.addEventListener('keydown', function (e) {
+  if (current !== 'route') return;
+  if (e.key === 'ArrowRight') { stopPlay(); goStep(route.k + 1); }
+  else if (e.key === 'ArrowLeft') { stopPlay(); goStep(route.k - 1); }
+  else if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+});
+
+/* ---------- boot ---------- */
+setInterval(function () { if (current === 'check' && result && (result.flags.some(Boolean))) refreshCheck(); if (current === 'scan') drawMini(); }, 160);
+refreshScan(); drawFrame();
+window.__rubik = { RC: RC, CC: CC, faceSamples: function () { return faceSamples; }, route: function () { return route; }, result: function () { return result; } };   // handy for testing in the console
+})();
+</script>
+</body>
+</html>

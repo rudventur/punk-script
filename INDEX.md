@@ -14,6 +14,7 @@
 | `wifi-mapper-v2.html` | HTML / JS / Three.js | WiFi Room Mapper v2.0 — full 3D with drag, multi-room, signal heatmap, save/load |
 | `wifi-mapper-v2-cam.html` | HTML / JS / Three.js | WiFi Room Mapper v2.1 — v2.0 + live phone camera background, frame capture |
 | `unit_architect.html` | HTML / JS | Unit Architect v1.0 — floor plan of units on a 0.5 metre grid: add, drag, size, area totals, saved on the device, export and import |
+| `rubiksolver.html` | HTML / JS | RubiKsolver v1.0 — scan a Rubik's cube with the phone camera (6 faces, retake until every tile is recognised), then follow the solution step by step like a route |
 | `index.html` | HTML / JS | RudVentur Social landing page — "what is your poison?" |
 | `profile.html` | HTML / JS | Universal profile page (create + view, all entity types) |
 | `browse.html` | HTML / JS | Public directory — latest 50 profiles, filterable by type |
@@ -210,6 +211,33 @@ Everything from v2.0 plus live phone camera as the 3D scene background — AR-li
 | **Reference planes** | Captured frames placed as textured planes in the 3D scene |
 | **Camera toggle** | Start/stop camera, proper stream cleanup |
 | **Rear camera default** | `facingMode: 'environment'` for room scanning |
+
+---
+
+## rubiksolver.html — RubiKsolver
+
+**Language:** HTML + vanilla JS + Canvas, one self-contained file, no libraries, nothing leaves the device
+**Platform:** Browser (mobile-first), needs https for the camera (GitHub Pages is fine)
+
+### What it does
+
+Scan a scrambled Rubik's cube with the camera, check the colours, and get a short solution (about 20 moves) shown step by step, like a route on a map.
+
+### How it works
+
+| Part | What happens |
+|------|--------------|
+| **Scan** | Six guided pictures (front, right, back, left, up, down). The camera view is a square with a 3 x 3 guide grid. Each tile is read as the median colour of a small patch. Optional AUTO snaps by itself when the picture is steady. PHOTO lets you use a picture from the phone instead of the live camera. |
+| **Colour reading** | Each face centre is the reference for its colour (so any cube colour scheme works). Every tile is matched to the nearest centre in Lab colour space, then balanced so each colour appears exactly 9 times. Doubtful tiles are marked `?`. |
+| **Check** | Net view of all 54 tiles. Tap a tile to fix it, re-scan any face, live checks (colour counts, then "could this cube really exist?" with a plain-English reason). |
+| **Solve** | Two-phase solver (Kociemba style) in a Web Worker, built from scratch. Tables take about 1 s to build once, solutions are found in well under a second. |
+| **Route** | Chips for every move, progress bar, the unfolded cube redrawn after each step with an arrow on the face to turn, play / back / next, speed control. Panels use the three-size hide button. |
+
+### Version history
+
+| Version | Date | Notes |
+|---------|------|-------|
+| 1.0 | 2026-12-18 | First version: 6-face camera scan, colour balancing, tap-to-fix, two-phase solver, step-by-step route player |
 
 ---
 
